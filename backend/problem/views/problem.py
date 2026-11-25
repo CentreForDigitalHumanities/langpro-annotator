@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -26,7 +27,13 @@ from problem.serializers import (
     VisibilityInputSerializer,
 )
 
-from annotation.models import KnowledgeBaseAnnotation, LabelAnnotation
+from annotation.models import (
+    AnnotationEvent,
+    AnnotationSession,
+    KnowledgeBaseAnnotation,
+    LabelAnnotation,
+    StatusAnnotation,
+)
 from annotation.serializers import (
     KnowledgeBaseAnnotationSerializer,
     LabelAnnotationSerializer,
@@ -56,7 +63,10 @@ class ChangeProblemVisibilityPermission(IsAuthenticated):
 
 class ChangeProblemStatusPermission(IsAuthenticated):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.user.can_change_problem_status
+        return (
+            super().has_permission(request, view)
+            and request.user.can_change_problem_status
+        )
 
 
 class ProblemView(ModelViewSet):
@@ -93,8 +103,19 @@ class ProblemView(ModelViewSet):
         problem = get_object_or_404(Problem, id=pk)
         serializer = GoldInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        problem.gold = serializer.validated_data["gold"]  # type: ignore
-        problem.save(update_fields=["gold"])
+
+        new_gold_status: bool = serializer.validated_data["gold"]  # type: ignore
+
+        if problem.gold != new_gold_status:
+            with transaction.atomic():
+                problem.gold = new_gold_status
+                problem.save()
+                create_status_annotation_event(
+                    problem=problem,
+                    request=request,
+                    new_gold=new_gold_status,
+                )
+
         return Response(
             {"gold": problem.gold, "status": problem.status}, status=HTTP_200_OK
         )
@@ -255,3 +276,33 @@ class ProblemView(ModelViewSet):
             serializer.handle_kb_annotations(problem=problem, kb_items=kb_items, user=user)  # type: ignore
 
         return Response({"id": problem.pk}, status=status)
+
+
+def create_status_annotation_event(
+    request: Request, problem: Problem, new_gold: bool
+) -> None:
+    """Create an annotation event for a status change."""
+    session = AnnotationSession.objects.create(user=request.user)
+
+    annotation, created = StatusAnnotation.objects.get_or_create(
+        problem=problem, defaults={"gold": new_gold}
+    )
+    if created:
+        action = AnnotationEvent.Action.CREATED
+        before_state = None
+    else:
+        action = AnnotationEvent.Action.UPDATED
+        before_state = {"gold": annotation.gold}
+
+    AnnotationEvent.objects.create(
+        session=session,
+        problem=problem,
+        actor=request.user,
+        annotation=annotation,
+        action=action,
+        before_state=before_state,
+        after_state={"gold": new_gold},
+    )
+
+    annotation.gold = new_gold
+    annotation.save(update_fields=["gold"])

@@ -97,10 +97,14 @@ class BaseAnnotation(models.Model):
     @property
     def kind(self) -> str:
         """The annotation kind, derived from the subclass table."""
-        if hasattr(self, "labelannotation"):
-            return "label"
-        if hasattr(self, "knowledgebaseannotation"):
-            return "knowledgeBase"
+        mapping = {
+            "labelannotation": "label",
+            "knowledgebaseannotation": "knowledgeBase",
+            "statusannotation": "status",
+        }
+        for subclass_name, kind in mapping.items():
+            if hasattr(self, subclass_name):
+                return kind
         return "unknown"
 
     def delete(self, using=None, keep_parents=False):
@@ -174,6 +178,12 @@ class LabelAnnotation(BaseAnnotation):
 
     def __str__(self):
         return f"Label '{self.label.text}' on Problem {self.problem.pk}"
+
+
+class StatusAnnotation(BaseAnnotation):
+    """Records the current status of a problem."""
+
+    gold = models.BooleanField()
 
 
 class AnnotationEvent(models.Model):

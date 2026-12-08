@@ -183,25 +183,13 @@ class LabelAnnotationView(ModelViewSet):
         session: AnnotationSession,
     ) -> None:
         """Create an AnnotationEvent for a label annotation action."""
-        before_state = (
-            {
-                "label_id": label_annotation.label.pk,
-                "label": label_annotation.label.text,
-                "notes": label_annotation.notes,
-            }
-            if action == AnnotationEvent.Action.REMOVED
-            else None
-        )
-
-        after_state = (
-            {
-                "label_id": label_annotation.label.pk,
-                "label": label_annotation.label.text,
-                "notes": label_annotation.notes,
-            }
-            if action == AnnotationEvent.Action.CREATED
-            else None
-        )
+        state = {
+            "label_id": label_annotation.label.pk,
+            "label": label_annotation.label.text,
+            "notes": label_annotation.notes,
+        }
+        before_state = state if action == AnnotationEvent.Action.REMOVED else None
+        after_state =  state if action == AnnotationEvent.Action.CREATED else None
 
         AnnotationEvent.objects.create(
             session=session,

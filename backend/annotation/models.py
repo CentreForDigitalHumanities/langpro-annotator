@@ -99,8 +99,6 @@ class BaseAnnotation(models.Model):
 class KnowledgeBaseAnnotation(KnowledgeBaseItem, BaseAnnotation):
     """Marks the current attachment of a knowledge base item to a problem."""
 
-    pass
-
     def __str__(self):
         return f"KB Annotation ({self.entity1} {self.relationship} {self.entity2}) on Problem {self.problem.pk}"
 

@@ -342,39 +342,22 @@ class ProblemInputSerializer(serializers.Serializer):
 
         The `update_before_state` parameter is used to provide the state of the annotation before an update action.
         """
+        kb_dict = {
+            "entity1": kb_annotation.entity1,
+            "entity2": kb_annotation.entity2,
+            "relationship": kb_annotation.relationship,
+            "notes": kb_annotation.notes,
+        }
+
         match action:
             case AnnotationEvent.Action.CREATED:
                 before_state = None
-                after_state = {
-                    "entity1": kb_annotation.entity1,
-                    "entity2": kb_annotation.entity2,
-                    "relationship": kb_annotation.relationship,
-                    "notes": kb_annotation.notes,
-                }
+                after_state = kb_dict
             case AnnotationEvent.Action.UPDATED:
-                before_state = (
-                    {
-                        "entity1": pre_update_state["entity1"],
-                        "entity2": pre_update_state["entity2"],
-                        "relationship": pre_update_state["relationship"],
-                        "notes": pre_update_state["notes"],
-                    }
-                    if pre_update_state is not None
-                    else {}
-                )
-                after_state = {
-                    "entity1": kb_annotation.entity1,
-                    "entity2": kb_annotation.entity2,
-                    "relationship": kb_annotation.relationship,
-                    "notes": kb_annotation.notes,
-                }
+                before_state = pre_update_state or {}
+                after_state = kb_dict
             case AnnotationEvent.Action.REMOVED:
-                before_state = {
-                    "entity1": kb_annotation.entity1,
-                    "entity2": kb_annotation.entity2,
-                    "relationship": kb_annotation.relationship,
-                    "notes": kb_annotation.notes,
-                }
+                before_state = kb_dict
                 after_state = None
 
         AnnotationEvent.objects.create(

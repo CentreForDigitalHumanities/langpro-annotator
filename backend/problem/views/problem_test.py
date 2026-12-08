@@ -3,6 +3,7 @@ from rest_framework import status
 
 from annotation.models import AnnotationEvent, KnowledgeBaseAnnotation
 from problem.models import Problem
+from user.models import User
 
 
 @pytest.fixture
@@ -28,6 +29,19 @@ class TestProblemViewPermissions:
     """
     Tests for problem view permissions as documented in the README.
     """
+
+    def _check_removal(self, annotation_id: str, actor: User) -> None:
+        """
+        Helper function to check whether a KB annotation was correctly
+        removed and a deletion event was created.
+        """
+        assert not KnowledgeBaseAnnotation.objects.filter(pk=annotation_id).exists()
+        assert AnnotationEvent.objects.filter(
+            event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
+            annotation_id=annotation_id,
+            action=AnnotationEvent.Action.REMOVED,
+            actor=actor,
+        )
 
     # Retrieve / browse single
 
@@ -414,15 +428,10 @@ class TestProblemViewPermissions:
         )
         assert response.status_code == status.HTTP_200_OK
 
-        assert not KnowledgeBaseAnnotation.objects.filter(
-            pk=kb_annotation_by_annotator.pk
-        ).exists()
-        assert AnnotationEvent.objects.filter(
-            event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
+        self._check_removal(
             annotation_id=kb_annotation_by_annotator.pk,
-            action=AnnotationEvent.Action.REMOVED,
             actor=annotator,
-        ).exists()
+        )
 
     def test_master_annotator_can_create_kb_annotations(
         self, client, master_annotator, sample_problem, problem_input_data
@@ -500,15 +509,10 @@ class TestProblemViewPermissions:
         )
         assert response.status_code == status.HTTP_200_OK
 
-        assert not KnowledgeBaseAnnotation.objects.filter(
-            pk=kb_annotation_by_master.pk
-        ).exists()
-        assert AnnotationEvent.objects.filter(
-            event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
+        self._check_removal(
             annotation_id=kb_annotation_by_master.pk,
-            action=AnnotationEvent.Action.REMOVED,
             actor=master_annotator,
-        ).exists()
+        )
 
 
 class TestUserRoleProperties:

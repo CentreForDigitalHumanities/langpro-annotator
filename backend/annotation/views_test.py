@@ -3,10 +3,10 @@ from rest_framework import status
 
 from annotation.models import (
     AnnotationEvent,
-    AnnotationSession,
     Label,
     LabelAnnotation,
 )
+from user.models import User
 
 
 @pytest.fixture
@@ -176,6 +176,19 @@ class TestSavelabel_annotationsPermissions:
 class TestRemoveLabelAnnotationPermissions:
     """Tests for label_annotation removal permissions."""
 
+    def _check_removal(self, annotation_id: str, actor: User) -> None:
+        """
+        Helper function to check whether a label_annotation was correctly
+        removed and a deletion event was created.
+        """
+        assert not LabelAnnotation.objects.filter(pk=annotation_id).exists()
+        assert AnnotationEvent.objects.filter(
+            event_type=AnnotationEvent.EventType.LABEL,
+            annotation_id=annotation_id,
+            action=AnnotationEvent.Action.REMOVED,
+            actor=actor,
+        )
+
     def test_annotator_can_remove_own_label_annotation(
         self, api_client, annotator, sample_problem, label_annotation_by_annotator
     ):
@@ -188,15 +201,9 @@ class TestRemoveLabelAnnotationPermissions:
         response = api_client.post("/api/label/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
 
-        assert not LabelAnnotation.objects.filter(
-            pk=label_annotation_by_annotator.pk
-        ).exists()
-        event = AnnotationEvent.objects.get(
-            event_type=AnnotationEvent.EventType.LABEL,
-            annotation_id=label_annotation_by_annotator.pk,
-            action=AnnotationEvent.Action.REMOVED,
+        self._check_removal(
+            annotation_id=label_annotation_by_annotator.pk, actor=annotator
         )
-        assert event.actor == annotator
 
     def test_annotator_cannot_remove_others_label_annotation(
         self, api_client, annotator, sample_problem, label_annotation_by_master
@@ -229,15 +236,10 @@ class TestRemoveLabelAnnotationPermissions:
         }
         response = api_client.post("/api/label/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
-        assert not LabelAnnotation.objects.filter(
-            pk=label_annotation_by_master.pk
-        ).exists()
-        assert AnnotationEvent.objects.filter(
-            event_type=AnnotationEvent.EventType.LABEL,
-            annotation_id=label_annotation_by_master.pk,
-            action=AnnotationEvent.Action.REMOVED,
-            actor=master_annotator,
-        ).exists()
+
+        self._check_removal(
+            annotation_id=label_annotation_by_master.pk, actor=master_annotator
+        )
 
     def test_master_annotator_can_remove_others_label_annotation(
         self,
@@ -255,15 +257,10 @@ class TestRemoveLabelAnnotationPermissions:
         response = api_client.post("/api/label/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
 
-        assert not LabelAnnotation.objects.filter(
-            pk=label_annotation_by_annotator.pk
-        ).exists()
-        assert AnnotationEvent.objects.filter(
-            event_type=AnnotationEvent.EventType.LABEL,
+        self._check_removal(
             annotation_id=label_annotation_by_annotator.pk,
-            action=AnnotationEvent.Action.REMOVED,
             actor=master_annotator,
-        ).exists()
+        )
 
 
 class TestLabelAnnotationAddAndRemove:

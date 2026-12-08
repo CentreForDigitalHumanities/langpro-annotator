@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy, input } from "@angular/core";
+import { Component, computed, signal, ChangeDetectionStrategy, input, Signal, WritableSignal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
 import { faPlus, faMinus, faBook, faTag, faPen, faCircleCheck } from "@fortawesome/free-solid-svg-icons";
@@ -6,9 +6,10 @@ import { faPlus, faMinus, faBook, faTag, faPen, faCircleCheck } from "@fortaweso
 import {
     AnnotationEvent,
     KB_RELATIONSHIP_SYMBOLS,
-    KnowledgeBaseRelationship,
     AnnotationEventRecord,
-    KnowledgeBaseItem
+    KnowledgeBaseItem,
+    AnnotationKind,
+    AnnotationEventKind
 } from "@/types";
 import { RouterModule } from "@angular/router";
 import { FilterCheckboxComponent } from "./filter-checkbox/filter-checkbox.component";
@@ -25,26 +26,19 @@ export class AnnotationListComponent {
     public showProblemLinks = input.required<boolean>();
     public annotations = input.required<AnnotationEvent[]>();
 
-    public showAdded = signal(true);
-    public showRemoved = signal(true);
-    public showUpdated = signal(true);
-    public showLabels = signal(true);
-    public showKB = signal(true);
-    public showStatus = signal(true);
+    public readonly show: Record<AnnotationEventKind | AnnotationKind, WritableSignal<boolean>> = {
+        created: signal(true),
+        updated: signal(true),
+        removed: signal(true),
+        label: signal(true),
+        knowledgeBase: signal(true),
+    };
 
     private sortedEvents = computed(() => this.annotations()
         .map((event): AnnotationEventRecord => {
             return {
-                eventKind: event.eventKind === "created"
-                    ? "created"
-                    : event.eventKind === "updated"
-                        ? "updated"
-                        : "removed",
-                annotationKind: event.annotationKind,
-                timestamp: event.timestamp,
-                actor: event.actor,
+                ...event,
                 description: getEventDescription(event),
-                problemId: event.problemId,
             };
 
         })
@@ -69,31 +63,7 @@ export class AnnotationListComponent {
     public faTag = faTag;
 
     private isEventShown(event: AnnotationEventRecord): boolean {
-        let shownBasedOnEventKind = false;
-        let shownBasedOnAnnotationKind = false;
-
-        switch (event.eventKind) {
-            case "created":
-                shownBasedOnEventKind = this.showAdded();
-                break;
-            case "updated":
-                shownBasedOnEventKind = this.showUpdated();
-                break;
-            case "removed":
-                shownBasedOnEventKind = this.showRemoved();
-                break;
-        }
-
-        switch (event.annotationKind) {
-            case "label":
-                shownBasedOnAnnotationKind = this.showLabels();
-                break;
-            case "knowledgeBase":
-                shownBasedOnAnnotationKind = this.showKB();
-                break;
-        }
-
-        return shownBasedOnEventKind && shownBasedOnAnnotationKind;
+        return this.show[event.eventKind]() && this.show[event.annotationKind]();
     }
 
 }

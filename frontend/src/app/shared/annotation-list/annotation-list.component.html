@@ -14,18 +14,18 @@
             >
                 <la-filter-checkbox
                     label="created"
-                    [checked]="showAdded()"
-                    (toggle)="showAdded.set(!showAdded())"
+                    [checked]="show.created()"
+                    (toggle)="show.created.set(!show.created())"
                 />
                 <la-filter-checkbox
                     label="removed"
-                    [checked]="showRemoved()"
-                    (toggle)="showRemoved.set(!showRemoved())"
+                    [checked]="show.removed()"
+                    (toggle)="show.removed.set(!show.removed())"
                 />
                 <la-filter-checkbox
                     label="updated"
-                    [checked]="showUpdated()"
-                    (toggle)="showUpdated.set(!showUpdated())"
+                    [checked]="show.updated()"
+                    (toggle)="show.updated.set(!show.updated())"
                 />
             </div>
             <div
@@ -35,13 +35,13 @@
             >
                 <la-filter-checkbox
                     label="label"
-                    [checked]="showLabels()"
-                    (toggle)="showLabels.set(!showLabels())"
+                    [checked]="show.label()"
+                    (toggle)="show.label.set(!show.label())"
                 />
                 <la-filter-checkbox
                     label="knowledgeBase"
-                    [checked]="showKB()"
-                    (toggle)="showKB.set(!showKB())"
+                    [checked]="show.knowledgeBase()"
+                    (toggle)="show.knowledgeBase.set(!show.knowledgeBase())"
                 />
             </div>
         </div>

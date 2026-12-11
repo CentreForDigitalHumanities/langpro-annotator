@@ -107,8 +107,7 @@ def test_label_serialization(sample_label):
 def test_label_annotation_serialization(label_annotation_by_annotator):
     """Test serializing a label annotation."""
     creator_event = AnnotationEvent.objects.get(
-        event_type=AnnotationEvent.EventType.LABEL,
-        annotation_id=label_annotation_by_annotator.pk,
+        annotation=label_annotation_by_annotator,
         action=AnnotationEvent.Action.CREATED,
     )
     serializer = LabelAnnotationSerializer(
@@ -153,8 +152,7 @@ def test_label_annotation_not_removable_by_non_creator(
 
     # Change the creator of the label annotation to the master annotator by modifying the AnnotationEvent.
     creation_event = AnnotationEvent.objects.get(
-        event_type=AnnotationEvent.EventType.LABEL,
-        annotation_id=label_annotation_by_annotator.pk,
+        annotation=label_annotation_by_annotator,
         action=AnnotationEvent.Action.CREATED,
     )
 

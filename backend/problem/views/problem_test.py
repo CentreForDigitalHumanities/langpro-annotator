@@ -37,7 +37,6 @@ class TestProblemViewPermissions:
         """
         assert not KnowledgeBaseAnnotation.objects.filter(pk=annotation_id).exists()
         assert AnnotationEvent.objects.filter(
-            event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
             annotation_id=annotation_id,
             action=AnnotationEvent.Action.REMOVED,
             actor=actor,
@@ -355,7 +354,7 @@ class TestProblemViewPermissions:
     def test_annotator_can_create_kb_annotations(
         self, client, annotator, sample_problem, problem_input_data
     ):
-        assert sample_problem.knowledgebaseannotations.count() == 0
+        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 0
 
         client.force_login(user=annotator)
         response = client.patch(
@@ -367,9 +366,9 @@ class TestProblemViewPermissions:
 
         sample_problem.refresh_from_db()
         assert (
-            sample_problem.knowledgebaseannotations.count() == 1
+            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
         ), "Annotator should be able to create a KB annotation."
-        kb_annotation = sample_problem.knowledgebaseannotations.first()
+        kb_annotation = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
         assert (
             kb_annotation.entity1 == problem_input_data["kbItems"][0]["entity1"]
         ), "KB annotation entity1 should match input data."
@@ -382,8 +381,8 @@ class TestProblemViewPermissions:
         problem_input_data,
         kb_annotation_by_annotator,
     ):
-        assert sample_problem.knowledgebaseannotations.count() == 1
-        first_kb = sample_problem.knowledgebaseannotations.first()
+        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
+        first_kb = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
         assert first_kb.entity1 != problem_input_data["kbItems"][0]["entity1"]
 
         problem_input_data["kbItems"][0]["id"] = kb_annotation_by_annotator.id
@@ -400,7 +399,7 @@ class TestProblemViewPermissions:
         kb_annotation_by_annotator.refresh_from_db()
 
         assert (
-            sample_problem.knowledgebaseannotations.count() == 1
+            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
         ), "Updating a KB annotation as an annotator should not create a new one."
         assert (
             kb_annotation_by_annotator.entity1
@@ -436,7 +435,7 @@ class TestProblemViewPermissions:
     def test_master_annotator_can_create_kb_annotations(
         self, client, master_annotator, sample_problem, problem_input_data
     ):
-        assert sample_problem.knowledgebaseannotations.count() == 0
+        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 0
 
         client.force_login(user=master_annotator)
         response = client.patch(
@@ -448,9 +447,9 @@ class TestProblemViewPermissions:
 
         sample_problem.refresh_from_db()
         assert (
-            sample_problem.knowledgebaseannotations.count() == 1
+            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
         ), "Master annotator should be able to create a KB annotation."
-        kb_annotation = sample_problem.knowledgebaseannotations.first()
+        kb_annotation = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
         assert (
             kb_annotation.entity1 == problem_input_data["kbItems"][0]["entity1"]
         ), "KB annotation entity1 should match input data."
@@ -463,8 +462,8 @@ class TestProblemViewPermissions:
         problem_input_data,
         kb_annotation_by_master,
     ):
-        assert sample_problem.knowledgebaseannotations.count() == 1
-        first_kb = sample_problem.knowledgebaseannotations.first()
+        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
+        first_kb = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
         assert first_kb.entity1 != problem_input_data["kbItems"][0]["entity1"]
 
         problem_input_data["kbItems"][0]["id"] = kb_annotation_by_master.id
@@ -481,7 +480,7 @@ class TestProblemViewPermissions:
         kb_annotation_by_master.refresh_from_db()
 
         assert (
-            sample_problem.knowledgebaseannotations.count() == 1
+            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
         ), "Updating a KB annotation as a master annotator should not create a new one."
         assert (
             kb_annotation_by_master.entity1

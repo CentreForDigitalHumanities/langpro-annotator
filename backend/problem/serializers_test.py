@@ -117,8 +117,7 @@ def test_create_single_kb_annotation(user_problem, annotator):
     assert kb.relationship == "equal"
     assert kb.notes == "Test note"
     event = AnnotationEvent.objects.get(
-        event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
-        annotation_id=kb.pk,
+        annotation=kb,
         action=AnnotationEvent.Action.CREATED,
     )
     assert event.actor == annotator
@@ -160,8 +159,7 @@ def test_update_single_kb_annotation(
     assert kb_annotation_by_annotator.relationship == "subset"
     assert kb_annotation_by_annotator.notes == "Updated note"
     event = AnnotationEvent.objects.get(
-        event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
-        annotation_id=kb_annotation_by_annotator.pk,
+        annotation=kb_annotation_by_annotator,
         action=AnnotationEvent.Action.UPDATED,
     )
     assert event.actor == annotator
@@ -196,8 +194,7 @@ def test_mark_kb_annotation_as_removed(
         pk=kb_annotation_by_annotator.pk
     ).exists()
     event = AnnotationEvent.objects.get(
-        event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
-        annotation_id=kb_annotation_by_annotator.pk,
+        annotation=kb_annotation_by_annotator,
         action=AnnotationEvent.Action.REMOVED,
     )
     assert event.actor == annotator
@@ -308,8 +305,7 @@ def test_create_update_and_remove_kb_annotations(
     # Verify kb2 was deleted.
     assert not KnowledgeBaseAnnotation.objects.filter(pk=kb2.pk).exists()
     removed_event = AnnotationEvent.objects.get(
-        event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
-        annotation_id=kb2.pk,
+        annotation=kb2,
         action=AnnotationEvent.Action.REMOVED,
     )
     assert removed_event.actor == annotator

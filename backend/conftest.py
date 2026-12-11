@@ -176,8 +176,7 @@ def kb_annotation_by_annotator(db, sample_problem, annotator, annotator_session)
         session=annotator_session,
         problem=sample_problem,
         actor=annotator,
-        event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
-        annotation_id=annotation.pk,
+        annotation=annotation,
         action=AnnotationEvent.Action.CREATED,
     )
     return annotation
@@ -198,8 +197,7 @@ def kb_annotation_by_master(
         session=master_annotator_session,
         problem=sample_problem,
         actor=master_annotator,
-        event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
-        annotation_id=annotation.pk,
+        annotation=annotation,
         action=AnnotationEvent.Action.CREATED,
     )
     return annotation
@@ -226,8 +224,7 @@ def label_annotation_by_annotator(
         session=annotator_session,
         problem=sample_problem,
         actor=annotator,
-        event_type=AnnotationEvent.EventType.LABEL,
-        annotation_id=annotation.pk,
+        annotation=annotation,
         action=AnnotationEvent.Action.CREATED,
         after_state={
             "label_id": sample_label.pk,
@@ -251,8 +248,7 @@ def label_annotation_by_master(
         session=master_annotator_session,
         problem=sample_problem,
         actor=master_annotator,
-        event_type=AnnotationEvent.EventType.LABEL,
-        annotation_id=annotation.pk,
+        annotation=annotation,
         action=AnnotationEvent.Action.CREATED,
         after_state={
             "label_id": another_label.pk,

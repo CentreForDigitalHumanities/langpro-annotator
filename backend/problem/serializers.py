@@ -365,8 +365,7 @@ class ProblemInputSerializer(serializers.Serializer):
             problem=kb_annotation.problem,
             actor=user,
             action=action,
-            event_type=AnnotationEvent.EventType.KNOWLEDGE_BASE,
-            annotation_id=kb_annotation.pk,
+            annotation=kb_annotation,
             before_state=before_state,
             after_state=after_state,
         )

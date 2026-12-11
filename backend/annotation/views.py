@@ -28,8 +28,15 @@ from langpro_annotator.logger import logger
 
 
 class AnnotationEventsView(ReadOnlyModelViewSet):
+    """View for listing annotation events."""
 
-    queryset = AnnotationEvent.objects.select_related("actor", "problem").order_by("-occurred_at")
+    queryset = AnnotationEvent.objects.select_related(
+        "actor",
+        "problem",
+        # Needed to resolve annotation.kind without N+1.
+        "annotation__labelannotation",
+        "annotation__knowledgebaseannotation",
+    ).order_by("-occurred_at")
     serializer_class = AnnotationEventSerializer
 
     def list(self, request, *args, **kwargs):
@@ -196,8 +203,7 @@ class LabelAnnotationView(ModelViewSet):
             problem=label_annotation.problem,
             actor=user,
             action=action,
-            event_type=AnnotationEvent.EventType.LABEL,
-            annotation_id=label_annotation.pk,
+            annotation=label_annotation,
             before_state=before_state,
             after_state=after_state,
         )

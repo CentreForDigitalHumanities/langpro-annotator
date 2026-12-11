@@ -46,7 +46,7 @@ class ProblemAnnotation(models.Model):
     problem = models.ForeignKey(
         Problem,
         on_delete=models.CASCADE,
-        related_name="annotations",
+        related_name="problem_annotations",
     )
 
     entailment_label = models.CharField(
@@ -58,13 +58,24 @@ class ProblemAnnotation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class ActiveAnnotationManager(models.Manager):
+    """Default manager for annotations: only returns non-deleted annotations."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
 class BaseAnnotation(models.Model):
-    """Abstract base class for KnowledgeBaseAnnotation and LabelAnnotation."""
+    """
+    Concrete base class for annotation subclasses.
+
+    Annotations are soft-deleted, so references do not break.
+    """
 
     problem = models.ForeignKey(
         Problem,
         on_delete=models.CASCADE,
-        related_name="%(class)ss",
+        related_name="annotations",
     )
 
     notes = models.TextField(
@@ -72,28 +83,49 @@ class BaseAnnotation(models.Model):
         help_text="Optional notes explaining why this annotation was added or removed.",
     )
 
-    class Meta:
-        abstract = True
+    created_at = models.DateTimeField(auto_now_add=True)
+    deleted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    # By default, only get active (non-deleted) annotations.
+    objects = ActiveAnnotationManager()
+    # Access to all annotations, including soft-deleted ones.
+    all_objects = models.Manager()
+
+    @property
+    def kind(self) -> str:
+        """The annotation kind, derived from the subclass table."""
+        if hasattr(self, "labelannotation"):
+            return "label"
+        if hasattr(self, "knowledgebaseannotation"):
+            return "knowledgeBase"
+        return "unknown"
+
+    def delete(self, using=None, keep_parents=False):
+        """Soft-delete by default. Use hard_delete() to remove the row."""
+        self.soft_delete()
+
+    def soft_delete(self) -> None:
+        self.deleted_at = timezone.now()
+        self.save(update_fields=["deleted_at"])
+
+    def hard_delete(self, using=None, keep_parents=False):
+        """Permanently remove the annotation row (and its subclass row)."""
+        super().delete(using=using, keep_parents=keep_parents)
 
     def is_created_by_user(self, user) -> bool:
         """Check if this annotation was created by the given user."""
-        if isinstance(self, KnowledgeBaseAnnotation):
-            event_type = AnnotationEvent.EventType.KNOWLEDGE_BASE
-        elif isinstance(self, LabelAnnotation):
-            event_type = AnnotationEvent.EventType.LABEL
-        else:
-            return False
-
         created_event = (
-            AnnotationEvent.objects.filter(event_type=event_type, annotation_id=self.pk)
+            AnnotationEvent.objects.filter(
+                annotation=self,
+                action=AnnotationEvent.Action.CREATED,
+            )
             .order_by("-occurred_at")
             .first()
         )
-        return (
-            created_event is not None
-            and created_event.action == AnnotationEvent.Action.CREATED
-            and created_event.actor == user
-        )
+        return created_event is not None and created_event.actor == user
 
 
 class KnowledgeBaseAnnotation(KnowledgeBaseItem, BaseAnnotation):
@@ -125,9 +157,8 @@ class LabelAnnotation(BaseAnnotation):
         related_name="label_annotations",
     )
 
-    class Meta(BaseAnnotation.Meta):
+    class Meta:
         indexes = [
-            models.Index(fields=["problem"]),
             models.Index(fields=["label"]),
         ]
         permissions = [
@@ -146,10 +177,6 @@ class LabelAnnotation(BaseAnnotation):
 
 
 class AnnotationEvent(models.Model):
-    class EventType(models.TextChoices):
-        KNOWLEDGE_BASE = "knowledgeBase", "Knowledge base"
-        LABEL = "label", "Label"
-
     class Action(models.TextChoices):
         CREATED = "created", "Created"
         UPDATED = "updated", "Updated"
@@ -171,16 +198,11 @@ class AnnotationEvent(models.Model):
         on_delete=models.CASCADE,
         related_name="annotation_events",
     )
-    event_type = models.CharField(
-        max_length=16,
-        choices=EventType.choices,
-    )
-    # This cannot be a ForeignKey, because the annotation may be deleted, and
-    # it may refer to either a KnowledgeBaseAnnotation or a LabelAnnotation.
-    annotation_id = models.PositiveBigIntegerField(
-        blank=True,
-        null=True,
-        help_text="ID of the annotation (KnowledgeBaseAnnotation or LabelAnnotation) associated with this event, if applicable.",
+    annotation = models.ForeignKey(
+        BaseAnnotation,
+        on_delete=models.CASCADE,
+        related_name="events",
+        help_text="The annotation (KnowledgeBaseAnnotation or LabelAnnotation) this event refers to, if applicable.",
     )
     action = models.CharField(max_length=16, choices=Action.choices)
     occurred_at = models.DateTimeField(default=timezone.now)
@@ -191,5 +213,4 @@ class AnnotationEvent(models.Model):
         ordering = ["-occurred_at"]
         indexes = [
             models.Index(fields=["problem", "occurred_at"]),
-            models.Index(fields=["event_type", "annotation_id"]),
         ]

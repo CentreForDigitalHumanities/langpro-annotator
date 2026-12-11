@@ -134,9 +134,8 @@ class LabelAnnotationSerializer(AnnotationBaseSerializer):
         """Get the name of the user who attached the label."""
         created_event = (
             AnnotationEvent.objects.filter(
-                event_type=AnnotationEvent.EventType.LABEL,
+                annotation=annotation,
                 action=AnnotationEvent.Action.CREATED,
-                annotation_id=annotation.pk,
             )
             .order_by("-occurred_at")
             .first()
@@ -208,7 +207,8 @@ class AnnotationEventSerializer(serializers.Serializer):
     session = serializers.IntegerField(source="session.pk")
     problemId = serializers.IntegerField(source="problem.pk")
     eventKind = serializers.CharField(source="action")
-    annotationKind = serializers.CharField(source="event_type")
+    annotationKind = serializers.CharField(source="annotation.kind", read_only=True)
+    annotationId = serializers.IntegerField(source="annotation_id")
     timestamp = serializers.DateTimeField(source="occurred_at")
     actor = serializers.SerializerMethodField(read_only=True)
     beforeState = serializers.JSONField(allow_null=True, source="before_state")
@@ -222,6 +222,7 @@ class AnnotationEventSerializer(serializers.Serializer):
             "problemId",
             "eventKind",
             "annotationKind",
+            "annotationId",
             "timestamp",
             "actor",
             "beforeState",

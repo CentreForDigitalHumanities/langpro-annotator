@@ -152,8 +152,7 @@ class TestSavelabel_annotationsPermissions:
             problem=sample_problem, label=sample_label
         )
         event = AnnotationEvent.objects.get(
-            event_type=AnnotationEvent.EventType.LABEL,
-            annotation_id=label_annotation.pk,
+            annotation=label_annotation,
             action=AnnotationEvent.Action.CREATED,
         )
         assert event.actor == annotator
@@ -183,7 +182,6 @@ class TestRemoveLabelAnnotationPermissions:
         """
         assert not LabelAnnotation.objects.filter(pk=annotation_id).exists()
         assert AnnotationEvent.objects.filter(
-            event_type=AnnotationEvent.EventType.LABEL,
             annotation_id=annotation_id,
             action=AnnotationEvent.Action.REMOVED,
             actor=actor,

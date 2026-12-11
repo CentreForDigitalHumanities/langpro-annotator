@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from problem.models import KnowledgeBaseItem, Problem, Sentence
 
@@ -45,7 +46,7 @@ class ProblemAnnotation(models.Model):
     problem = models.ForeignKey(
         Problem,
         on_delete=models.CASCADE,
-        related_name="annotations",
+        related_name="problem_annotations",
     )
 
     entailment_label = models.CharField(
@@ -57,38 +58,24 @@ class ProblemAnnotation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class ActiveAnnotationManager(models.Manager):
+    """Default manager for annotations: only returns non-deleted annotations."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
 class BaseAnnotation(models.Model):
-    session = models.ForeignKey(
-        AnnotationSession,
-        on_delete=models.CASCADE,
-        related_name="%(class)ss",
-    )
+    """
+    Concrete base class for annotation subclasses.
+
+    Annotations are soft-deleted, so references do not break.
+    """
 
     problem = models.ForeignKey(
         Problem,
         on_delete=models.CASCADE,
-        related_name="%(class)ss",
-    )
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="%(class)ss_created",
-    )
-
-    removed_at = models.DateTimeField(
-        null=True,
-        blank=True,
-        help_text="When this annotation was removed from the problem.",
-    )
-    removed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="%(class)ss_removed",
-        null=True,
-        blank=True,
-        help_text="User who removed this annotation.",
+        related_name="annotations",
     )
 
     notes = models.TextField(
@@ -96,20 +83,56 @@ class BaseAnnotation(models.Model):
         help_text="Optional notes explaining why this annotation was added or removed.",
     )
 
-    class Meta:
-        abstract = True
+    created_at = models.DateTimeField(auto_now_add=True)
+    deleted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
 
-    def is_active(self) -> bool:
-        """Check if this annotation is currently active (not removed)."""
-        return self.removed_at is None
+    # By default, only get active (non-deleted) annotations.
+    objects = ActiveAnnotationManager()
+    # Access to all annotations, including soft-deleted ones.
+    all_objects = models.Manager()
+
+    @property
+    def kind(self) -> str:
+        """The annotation kind, derived from the subclass table."""
+        if hasattr(self, "labelannotation"):
+            return "label"
+        if hasattr(self, "knowledgebaseannotation"):
+            return "knowledgeBase"
+        return "unknown"
+
+    def delete(self, using=None, keep_parents=False):
+        """Soft-delete by default. Use hard_delete() to remove the row."""
+        self.soft_delete()
+
+    def soft_delete(self) -> None:
+        self.deleted_at = timezone.now()
+        self.save(update_fields=["deleted_at"])
+
+    def hard_delete(self, using=None, keep_parents=False):
+        """Permanently remove the annotation row (and its subclass row)."""
+        super().delete(using=using, keep_parents=keep_parents)
+
+    def is_created_by_user(self, user) -> bool:
+        """Check if this annotation was created by the given user."""
+        created_event = (
+            AnnotationEvent.objects.filter(
+                annotation=self,
+                action=AnnotationEvent.Action.CREATED,
+            )
+            .order_by("-occurred_at")
+            .first()
+        )
+        return created_event is not None and created_event.actor == user
 
 
 class KnowledgeBaseAnnotation(KnowledgeBaseItem, BaseAnnotation):
-    pass
+    """Marks the current attachment of a knowledge base item to a problem."""
 
     def __str__(self):
-        status = "active" if self.is_active() else f"removed at {self.removed_at}"
-        return f"KB Annotation ({self.entity1} {self.relationship} {self.entity2}) on Problem {self.problem.pk} ({status})"
+        return f"KB Annotation ({self.entity1} {self.relationship} {self.entity2}) on Problem {self.problem.pk}"
 
 
 class Label(models.Model):
@@ -126,13 +149,7 @@ class Label(models.Model):
 
 
 class LabelAnnotation(BaseAnnotation):
-    """
-    The attachment of a label to a problem.
-
-    Each time a label is attached to a problem, a new LabelAnnotation record
-    is created. When removed, the record is marked as removed (not deleted),
-    so the history of labelings is preserved.
-    """
+    """Marks the current attachment of a label to a problem."""
 
     label = models.ForeignKey(
         Label,
@@ -140,11 +157,9 @@ class LabelAnnotation(BaseAnnotation):
         related_name="label_annotations",
     )
 
-    class Meta(BaseAnnotation.Meta):
-        ordering = ["-created_at"]
+    class Meta:
         indexes = [
-            models.Index(fields=["problem", "removed_at"]),
-            models.Index(fields=["label", "removed_at"]),
+            models.Index(fields=["label"]),
         ]
         permissions = [
             (
@@ -158,9 +173,44 @@ class LabelAnnotation(BaseAnnotation):
         ]
 
     def __str__(self):
-        status = "active" if self.is_active() else f"removed at {self.removed_at}"
-        return f"Label '{self.label.text}' on Problem {self.problem.pk} ({status})"
+        return f"Label '{self.label.text}' on Problem {self.problem.pk}"
 
-    def is_attached_by_user(self, user) -> bool:
-        """Check if this label annotation was created by the given user."""
-        return self.created_by == user
+
+class AnnotationEvent(models.Model):
+    class Action(models.TextChoices):
+        CREATED = "created", "Created"
+        UPDATED = "updated", "Updated"
+        REMOVED = "removed", "Removed"
+
+    session = models.ForeignKey(
+        AnnotationSession,
+        on_delete=models.CASCADE,
+        related_name="annotation_events",
+        help_text="Groups annotations that were performed in the same operation.",
+    )
+    problem = models.ForeignKey(
+        Problem,
+        on_delete=models.CASCADE,
+        related_name="annotation_events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="annotation_events",
+    )
+    annotation = models.ForeignKey(
+        BaseAnnotation,
+        on_delete=models.CASCADE,
+        related_name="events",
+        help_text="The annotation (KnowledgeBaseAnnotation or LabelAnnotation) this event refers to, if applicable.",
+    )
+    action = models.CharField(max_length=16, choices=Action.choices)
+    occurred_at = models.DateTimeField(default=timezone.now)
+    before_state = models.JSONField(null=True, blank=True)
+    after_state = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-occurred_at"]
+        indexes = [
+            models.Index(fields=["problem", "occurred_at"]),
+        ]

@@ -9,7 +9,8 @@ import {
     AnnotationEventRecord,
     KnowledgeBaseItem,
     AnnotationKind,
-    AnnotationEventKind
+    AnnotationEventKind,
+    ProblemStatus
 } from "@/types";
 import { RouterModule } from "@angular/router";
 import { FilterCheckboxComponent } from "./filter-checkbox/filter-checkbox.component";
@@ -33,6 +34,7 @@ export class AnnotationListComponent {
         removed: signal(true),
         label: signal(true),
         knowledgeBase: signal(true),
+        status: signal(true),
     };
 
     private sortedEvents = computed(() => this.annotations()

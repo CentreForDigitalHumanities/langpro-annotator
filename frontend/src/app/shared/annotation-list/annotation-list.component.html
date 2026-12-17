@@ -45,8 +45,8 @@
                 />
                 <la-filter-checkbox
                     label="status"
-                    [checked]="showStatus()"
-                    (toggle)="showStatus.set(!showStatus())"
+                    [checked]="show.status()"
+                    (toggle)="show.status.set(!show.status())"
                 />
             </div>
         </div>
@@ -80,22 +80,20 @@
                             <fa-icon [icon]="isLabel ? faTag : faBook" />
                             <span class="flex-grow-1">
                                 <strong>{{ event.actor }}</strong>
+                                {{ event.eventKind }}
                                 @switch (event.annotationKind) {
                                     @case ("label") {
-                                        {{ event.eventKind === "created" ? "added" : "removed" }}
                                         a label
                                         <span class="label-pill ms-1">
                                             {{ event.description }}
                                         </span>
                                     }
                                     @case ("knowledgeBase") {
-                                        {{ event.eventKind }}
                                         <span class="font-monospace">
                                             {{ event.description }}
                                         </span>
                                     }
                                     @case ("status") {
-                                        {{ event.eventKind === "created" ? "added" : "removed" }}
                                         <la-status-badge
                                             [status]="ProblemStatus.GOLD"
                                             [showTooltip]="false"

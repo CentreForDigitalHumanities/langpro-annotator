@@ -64,8 +64,7 @@ class Command(BaseCommand):
     def iter_parse_blocks(self, prolog_path: str) -> Iterator[tuple[int, str]]:
         """
         Yield (sentence_id, parse_string) for each ccg(...) block in the file.
-
-        The parse string only contains the second 'argument' to ccg().
+        The parse string is the second 'argument' to ccg().
 
         E.g. a block like:
             ccg(12,

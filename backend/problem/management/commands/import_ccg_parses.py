@@ -59,7 +59,7 @@ class Command(BaseCommand):
 
     def import_ccg_parses_from_file(self, prolog_path: str):
         for sentence_id, parse_string in self.iter_parse_blocks(prolog_path):
-            self.attach_parse_to_sentence(sentence_id, parse_string, prolog_path)
+            self.attach_parse_to_sentence(sentence_id, parse_string)
 
     def iter_parse_blocks(self, prolog_path: str) -> Iterator[tuple[int, str]]:
         """

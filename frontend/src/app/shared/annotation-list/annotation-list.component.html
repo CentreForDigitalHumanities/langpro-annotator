@@ -43,6 +43,11 @@
                     [checked]="show.knowledgeBase()"
                     (toggle)="show.knowledgeBase.set(!show.knowledgeBase())"
                 />
+                <la-filter-checkbox
+                    label="status"
+                    [checked]="show.status()"
+                    (toggle)="show.status.set(!show.status())"
+                />
             </div>
         </div>
         <span class="text-muted small" i18n>
@@ -75,19 +80,26 @@
                             <fa-icon [icon]="isLabel ? faTag : faBook" />
                             <span class="flex-grow-1">
                                 <strong>{{ event.actor }}</strong>
+                                {{ event.eventKind }}
                                 @switch (event.annotationKind) {
                                     @case ("label") {
-                                        {{ event.eventKind === "created" ? "added" : "removed" }}
                                         a label
                                         <span class="label-pill ms-1">
                                             {{ event.description }}
                                         </span>
                                     }
                                     @case ("knowledgeBase") {
-                                        {{ event.eventKind }}
                                         <span class="font-monospace">
                                             {{ event.description }}
                                         </span>
+                                    }
+                                    @case ("status") {
+                                        <la-status-badge
+                                            [status]="ProblemStatus.GOLD"
+                                            [showTooltip]="false"
+                                            inline
+                                        />
+                                        status
                                     }
                                     @default never;
                                 }

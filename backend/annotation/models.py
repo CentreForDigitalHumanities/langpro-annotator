@@ -72,6 +72,12 @@ class BaseAnnotation(models.Model):
     Annotations are soft-deleted, so references do not break.
     """
 
+    ANNOTATION_KINDS = {
+        "labelannotation": "label",
+        "knowledgebaseannotation": "knowledgeBase",
+        "statusannotation": "status",
+    }
+
     problem = models.ForeignKey(
         Problem,
         on_delete=models.CASCADE,
@@ -97,11 +103,14 @@ class BaseAnnotation(models.Model):
     @property
     def kind(self) -> str:
         """The annotation kind, derived from the subclass table."""
-        if hasattr(self, "labelannotation"):
-            return "label"
-        if hasattr(self, "knowledgebaseannotation"):
-            return "knowledgeBase"
-        return "unknown"
+        return next(
+            (
+                kind
+                for subclass, kind in self.ANNOTATION_KINDS.items()
+                if hasattr(self, subclass)
+            ),
+            "unknown",
+        )
 
     def delete(self, using=None, keep_parents=False):
         """Soft-delete by default. Use hard_delete() to remove the row."""
@@ -174,6 +183,12 @@ class LabelAnnotation(BaseAnnotation):
 
     def __str__(self):
         return f"Label '{self.label.text}' on Problem {self.problem.pk}"
+
+
+class StatusAnnotation(BaseAnnotation):
+    """Records the current status of a problem."""
+
+    gold = models.BooleanField()
 
 
 class AnnotationEvent(models.Model):

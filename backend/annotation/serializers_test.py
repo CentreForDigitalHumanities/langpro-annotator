@@ -6,6 +6,7 @@ from rest_framework.test import APIRequestFactory
 
 from annotation.models import AnnotationEvent
 from annotation.serializers import (
+    AnnotationEventSerializer,
     KnowledgeBaseAnnotationSerializer,
     LabelSerializer,
     LabelAnnotationSerializer,
@@ -119,6 +120,21 @@ def test_label_annotation_serialization(label_annotation_by_annotator):
     assert data["label"]["text"] == label_annotation_by_annotator.label.text
     assert data["attachedByCurrentUser"] is True
 
+@pytest.mark.django_db
+def test_annotation_event_serializer_derives_kind_and_id(
+    kb_annotation_by_annotator, label_annotation_by_annotator
+):
+    """The annotation kind linked to the event is derived from the annotation."""
+    events = AnnotationEvent.objects.select_related(
+        "annotation__labelannotation", "annotation__knowledgebaseannotation"
+    )
+    data = AnnotationEventSerializer(events, many=True).data
+    annotationId2Event = {event["annotationId"]: event for event in data}
+
+    kb_event = annotationId2Event[kb_annotation_by_annotator.pk]
+    label_event = annotationId2Event[label_annotation_by_annotator.pk]
+    assert kb_event["annotationKind"] == "knowledgeBase"
+    assert label_event["annotationKind"] == "label"
 
 @pytest.mark.django_db
 def test_label_annotation_attached_by_different_user(label_annotation_by_annotator, visitor):

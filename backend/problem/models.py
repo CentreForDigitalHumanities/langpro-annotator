@@ -6,6 +6,11 @@ from langpro_annotator.logger import logger
 
 class Sentence(models.Model):
     text = models.TextField()
+    ccg_parse = models.TextField(
+        blank=True,
+        default="",
+        help_text="A cached CCG parse in Prolog format. Sent to LangPro to bypass parsing step.",
+    )
 
     def get_related_problems(self) -> list[dict]:
         """Get all problems that use this sentence as a premise or hypothesis."""

@@ -93,29 +93,23 @@ def apply_status_filter(
     Applies a status filter to the queryset based on the 'status' query parameter.
     Returns the queryset unchanged if no valid status is provided.
     """
-    from annotation.models import KnowledgeBaseAnnotation, LabelAnnotation
+    from annotation.models import BaseAnnotation
 
     status_param = query_params.get("status")
     if not status_param:
         return qs
 
-    has_active_kb = Exists(
-        KnowledgeBaseAnnotation.objects.filter(
-            problem=OuterRef("pk"), removed_at__isnull=True
-        )
-    )
-    has_active_label = Exists(
-        LabelAnnotation.objects.filter(
-            problem=OuterRef("pk"), removed_at__isnull=True
-        )
+    # The default manager only returns active (non-deleted) annotations.
+    has_active_annotation = Exists(
+        BaseAnnotation.objects.filter(problem=OuterRef("pk"))
     )
 
     match status_param:
         case Problem.Status.GOLD:
             return qs.filter(gold=True)
         case Problem.Status.SILVER:
-            return qs.filter(gold=False).filter(has_active_kb | has_active_label)
+            return qs.filter(gold=False).filter(has_active_annotation)
         case Problem.Status.BRONZE:
-            return qs.filter(gold=False).exclude(has_active_kb | has_active_label)
+            return qs.filter(gold=False).exclude(has_active_annotation)
         case _:
             return qs

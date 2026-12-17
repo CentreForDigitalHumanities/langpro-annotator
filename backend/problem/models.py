@@ -123,10 +123,7 @@ class Problem(models.Model):
         """
         if self.gold:
             return Problem.Status.GOLD
-        has_annotations = (
-            self.knowledgebaseannotations.filter(removed_at__isnull=True).exists()
-            or self.labelannotations.filter(removed_at__isnull=True).exists()
-        )
+        has_annotations = self.annotations.exists()
         return Problem.Status.SILVER if has_annotations else Problem.Status.BRONZE
 
     def __str__(self):

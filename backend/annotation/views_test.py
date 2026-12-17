@@ -171,21 +171,21 @@ class TestSavelabel_annotationsPermissions:
         assert response.status_code == status.HTTP_200_OK
         assert response.data["ok"] is True
 
+def check_label_removal(annotation_id: str, actor: User) -> None:
+    """
+    Helper function to check whether a label_annotation was correctly
+    removed and a deletion event was created.
+    """
+    assert not LabelAnnotation.objects.filter(pk=annotation_id).exists()
+    assert AnnotationEvent.objects.filter(
+        annotation_id=annotation_id,
+        action=AnnotationEvent.Action.REMOVED,
+        actor=actor,
+    )
 
 class TestRemoveLabelAnnotationPermissions:
     """Tests for label_annotation removal permissions."""
 
-    def _check_removal(self, annotation_id: str, actor: User) -> None:
-        """
-        Helper function to check whether a label_annotation was correctly
-        removed and a deletion event was created.
-        """
-        assert not LabelAnnotation.objects.filter(pk=annotation_id).exists()
-        assert AnnotationEvent.objects.filter(
-            annotation_id=annotation_id,
-            action=AnnotationEvent.Action.REMOVED,
-            actor=actor,
-        )
 
     def test_annotator_can_remove_own_label_annotation(
         self, api_client, annotator, sample_problem, label_annotation_by_annotator
@@ -199,7 +199,7 @@ class TestRemoveLabelAnnotationPermissions:
         response = api_client.post("/api/label/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
 
-        self._check_removal(
+        check_label_removal(
             annotation_id=label_annotation_by_annotator.pk, actor=annotator
         )
 
@@ -235,7 +235,7 @@ class TestRemoveLabelAnnotationPermissions:
         response = api_client.post("/api/label/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
 
-        self._check_removal(
+        check_label_removal(
             annotation_id=label_annotation_by_master.pk, actor=master_annotator
         )
 
@@ -255,7 +255,7 @@ class TestRemoveLabelAnnotationPermissions:
         response = api_client.post("/api/label/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
 
-        self._check_removal(
+        check_label_removal(
             annotation_id=label_annotation_by_annotator.pk,
             actor=master_annotator,
         )

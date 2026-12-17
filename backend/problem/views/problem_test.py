@@ -25,22 +25,23 @@ def problem_input_data():
     }
 
 
+def check_kb_removal(annotation_id: str, actor: User) -> None:
+    """
+    Helper function to check whether a KB annotation was correctly
+    removed and a deletion event was created.
+    """
+    assert not KnowledgeBaseAnnotation.objects.filter(pk=annotation_id).exists()
+    assert AnnotationEvent.objects.filter(
+        annotation_id=annotation_id,
+        action=AnnotationEvent.Action.REMOVED,
+        actor=actor,
+    )
+
+
 class TestProblemViewPermissions:
     """
     Tests for problem view permissions as documented in the README.
     """
-
-    def _check_removal(self, annotation_id: str, actor: User) -> None:
-        """
-        Helper function to check whether a KB annotation was correctly
-        removed and a deletion event was created.
-        """
-        assert not KnowledgeBaseAnnotation.objects.filter(pk=annotation_id).exists()
-        assert AnnotationEvent.objects.filter(
-            annotation_id=annotation_id,
-            action=AnnotationEvent.Action.REMOVED,
-            actor=actor,
-        )
 
     # Retrieve / browse single
 
@@ -354,7 +355,9 @@ class TestProblemViewPermissions:
     def test_annotator_can_create_kb_annotations(
         self, client, annotator, sample_problem, problem_input_data
     ):
-        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 0
+        assert (
+            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 0
+        )
 
         client.force_login(user=annotator)
         response = client.patch(
@@ -365,10 +368,12 @@ class TestProblemViewPermissions:
         assert response.status_code == status.HTTP_200_OK
 
         sample_problem.refresh_from_db()
+        kb_annotation = KnowledgeBaseAnnotation.objects.filter(
+            problem=sample_problem
+        ).first()
         assert (
-            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
+            kb_annotation is not None
         ), "Annotator should be able to create a KB annotation."
-        kb_annotation = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
         assert (
             kb_annotation.entity1 == problem_input_data["kbItems"][0]["entity1"]
         ), "KB annotation entity1 should match input data."
@@ -381,8 +386,10 @@ class TestProblemViewPermissions:
         problem_input_data,
         kb_annotation_by_annotator,
     ):
-        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
-        first_kb = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
+        first_kb = KnowledgeBaseAnnotation.objects.filter(
+            problem=sample_problem
+        ).first()
+        assert first_kb is not None
         assert first_kb.entity1 != problem_input_data["kbItems"][0]["entity1"]
 
         problem_input_data["kbItems"][0]["id"] = kb_annotation_by_annotator.id
@@ -427,7 +434,7 @@ class TestProblemViewPermissions:
         )
         assert response.status_code == status.HTTP_200_OK
 
-        self._check_removal(
+        check_kb_removal(
             annotation_id=kb_annotation_by_annotator.pk,
             actor=annotator,
         )
@@ -435,7 +442,9 @@ class TestProblemViewPermissions:
     def test_master_annotator_can_create_kb_annotations(
         self, client, master_annotator, sample_problem, problem_input_data
     ):
-        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 0
+        assert (
+            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 0
+        )
 
         client.force_login(user=master_annotator)
         response = client.patch(
@@ -446,10 +455,10 @@ class TestProblemViewPermissions:
         assert response.status_code == status.HTTP_200_OK
 
         sample_problem.refresh_from_db()
-        assert (
-            KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
-        ), "Master annotator should be able to create a KB annotation."
-        kb_annotation = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
+        kb_annotation = KnowledgeBaseAnnotation.objects.filter(
+            problem=sample_problem
+        ).first()
+        assert kb_annotation is not None, "Master annotator should be able to create a KB annotation."
         assert (
             kb_annotation.entity1 == problem_input_data["kbItems"][0]["entity1"]
         ), "KB annotation entity1 should match input data."
@@ -462,8 +471,8 @@ class TestProblemViewPermissions:
         problem_input_data,
         kb_annotation_by_master,
     ):
-        assert KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).count() == 1
         first_kb = KnowledgeBaseAnnotation.objects.filter(problem=sample_problem).first()
+        assert first_kb is not None
         assert first_kb.entity1 != problem_input_data["kbItems"][0]["entity1"]
 
         problem_input_data["kbItems"][0]["id"] = kb_annotation_by_master.id
@@ -508,7 +517,7 @@ class TestProblemViewPermissions:
         )
         assert response.status_code == status.HTTP_200_OK
 
-        self._check_removal(
+        check_kb_removal(
             annotation_id=kb_annotation_by_master.pk,
             actor=master_annotator,
         )

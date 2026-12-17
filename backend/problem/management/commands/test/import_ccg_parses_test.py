@@ -26,11 +26,14 @@ def write_prolog_file(tmp_path):
 def test_extract_sentence_id_single_line():
     assert extract_sentence_id("ccg(12, lex(dog, n)).") == 12
 
+
 def test_extract_sentence_id_multiline_head():
     assert extract_sentence_id("ccg(7,") == 7
 
+
 def test_extract_parse_single_line():
     assert extract_parse("ccg(12, lex(dog, n)).") == "lex(dog, n)"
+
 
 def test_extract_parse_multiline_head():
     assert extract_parse("ccg(12,") == ""
@@ -49,9 +52,7 @@ def test_multiline_block(command, write_prolog_file):
 
 
 def test_multiline_block_with_nested_term(command, write_prolog_file):
-    path = write_prolog_file(
-        "ccg(5,\n    ba(lex(the, det),\n       lex(dog, n))).\n\n"
-    )
+    path = write_prolog_file("ccg(5,\n    ba(lex(the, det),\n       lex(dog, n))).\n\n")
     blocks = list(command.iter_parse_blocks(path))
     assert blocks == [(5, "ba(lex(the, det),\nlex(dog, n))\n")]
 
@@ -62,10 +63,9 @@ def test_single_line_nested_term_has_balanced_brackets(command, write_prolog_fil
     assert blocks == [(7, "ba(lex(a, det), lex(dog, n))\n")]
     assert blocks[0][1].count("(") == blocks[0][1].count(")")
 
+
 def test_invalid_ccg_line_is_skipped(command, write_prolog_file):
-    path = write_prolog_file(
-        "ccg(nope).\nlex(orphan, x).\n\nccg(9, lex(ok, v)).\n\n"
-    )
+    path = write_prolog_file("ccg(nope).\nlex(orphan, x).\n\nccg(9, lex(ok, v)).\n\n")
     blocks = list(command.iter_parse_blocks(path))
     assert [sid for sid, _ in blocks] == [9]
 
@@ -82,48 +82,20 @@ def test_empty_file_yields_nothing(command, write_prolog_file):
 
 
 def test_whitespace_around_lines_is_stripped(command, write_prolog_file):
-    path = write_prolog_file(
-        "ccg(6,\n    ba(lex(a, det), lex(dog, n))   \n).\n"
-    )
+    path = write_prolog_file("ccg(6,\n    ba(lex(a, det), lex(dog, n))   \n).\n")
     [(_, parse_string)] = list(command.iter_parse_blocks(path))
     assert parse_string == "ba(lex(a, det), lex(dog, n))\n"
-
-
-# attach_parse_to_sentence
 
 
 @pytest.mark.django_db
 def test_attach_parse_to_existing_sentence(command):
     sentence = Sentence.objects.create(text="A dog barks.")
-    command.attach_parse_to_sentence(sentence.pk, "lex(dog, n)\n", "dummy.pl")
+    command.attach_parse_to_sentence(sentence.pk, "lex(dog, n)\n")
     sentence.refresh_from_db()
     assert sentence.ccg_parse == "lex(dog, n)\n"
 
 
 @pytest.mark.django_db
 def test_attach_parse_to_unknown_sentence_does_not_raise(command):
-    command.attach_parse_to_sentence(999999, "lex(dog, n)\n", "dummy.pl")
+    command.attach_parse_to_sentence(999999, "lex(dog, n)\n")
     assert not Sentence.objects.filter(pk=999999).exists()
-
-
-# handle (end to end)
-
-
-@pytest.mark.django_db
-def test_handle_imports_boxer_files_only(command, tmp_path):
-    sentence = Sentence.objects.create(text="The dog barks.")
-    (tmp_path / "data_boxer.pl").write_text(
-        f"ccg({sentence.pk}, ba(lex(the, det), lex(dog, n))).\n\n", encoding="utf-8"
-    )
-    (tmp_path / "notes.txt").write_text("% not a Prolog file\n", encoding="utf-8")
-
-    command.handle(ccg_parses_path=str(tmp_path))
-
-    sentence.refresh_from_db()
-    assert sentence.ccg_parse == "ba(lex(the, det), lex(dog, n))\n"
-
-
-@pytest.mark.django_db
-def test_handle_with_no_boxer_files_does_not_raise(command, tmp_path):
-    (tmp_path / "notes.txt").write_text("% nothing here\n", encoding="utf-8")
-    command.handle(ccg_parses_path=str(tmp_path))

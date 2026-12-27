@@ -1,4 +1,4 @@
-import { Dataset, EntailmentLabel, KnowledgeBaseItem, LabelAnnotation, Problem } from "../../../types";
+import { Dataset, EntailmentLabel, KnowledgeBaseItem, KnowledgeBaseRelationship, LabelAnnotation, Problem } from "../../../types";
 import { Component, computed, inject, input, ChangeDetectionStrategy } from "@angular/core";
 import { EntailmentLabelBadgeComponent } from "./entailment-label-badge/entailment-label-badge.component";
 import { faArrowUpRightFromSquare, faCircleInfo, faEyeSlash, faQuestionCircle } from "@fortawesome/free-solid-svg-icons";
@@ -27,6 +27,27 @@ export interface ProblemDetails {
     labelAnnotations: LabelAnnotation[];
 }
 
+export function isUserAddedKbItem(
+    item: KnowledgeBaseItem,
+    userKbItems: readonly KnowledgeBaseItem[],
+): boolean {
+    const normalize = (value: string): string => value.trim().toLowerCase();
+    const e1 = normalize(item.entity1);
+    const e2 = normalize(item.entity2);
+    const isSymmetric =
+        item.relationship === KnowledgeBaseRelationship.EQUAL ||
+        item.relationship === KnowledgeBaseRelationship.DISJOINT;
+
+    return userKbItems.some((candidate) => {
+        if (candidate.relationship !== item.relationship) {
+            return false;
+        }
+        const c1 = normalize(candidate.entity1);
+        const c2 = normalize(candidate.entity2);
+        return (c1 === e1 && c2 === e2) || (isSymmetric && c1 === e2 && c2 === e1);
+    });
+}
+
 @Component({
     selector: "la-problem-details",
     standalone: true,
@@ -50,6 +71,7 @@ export class ProblemDetailsComponent {
     public readonly problem = input.required<Problem>();
     public readonly langproPrediction = input<EntailmentLabel | null>(null);
     public readonly usedKBItems = input<KnowledgeBaseItem[]>([]);
+    public readonly userKBItems = input<KnowledgeBaseItem[] | null>(null);
     private problemService = inject(ProblemService);
     private authService = inject(AuthService);
     private modalService = inject(NgbModal);
@@ -84,6 +106,10 @@ export class ProblemDetailsComponent {
         }
         return null;
     });
+
+    public isUserAdded(item: KnowledgeBaseItem): boolean {
+        return isUserAddedKbItem(item, this.userKBItems() ?? this.problem().kbAnnotations ?? []);
+    }
 
     public showStatusInfoModal(): void {
         this.modalService.open(StatusInfoModalComponent, {

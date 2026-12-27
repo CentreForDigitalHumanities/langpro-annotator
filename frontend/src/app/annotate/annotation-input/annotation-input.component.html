@@ -11,6 +11,7 @@
                     [problem]="problem"
                     [langproPrediction]="form.controls.langproPrediction.value"
                     [usedKBItems]="form.controls.usedKbItems.value"
+                    [userKBItems]="form.controls.kbItems.getRawValue()"
                 />
                 <div class="d-flex flex-column">
                     <la-premises-form [form]="form" [problem]="problem" />

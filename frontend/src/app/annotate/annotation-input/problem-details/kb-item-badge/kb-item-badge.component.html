@@ -1,3 +1,7 @@
-<span [class]="badgeClass()">
+<span [class]="badgeClass()" [attr.title]="badgeTitle()">
+    @if (isUserAdded()) {
+        <span class="kb-item-user-marker" aria-hidden="true">◆</span>
+    }
     {{ usedKbItem().entity1 }} {{ relationSymbol() }} {{ usedKbItem().entity2 }}
+    <span class="visually-hidden">({{ originLabel() }})</span>
 </span>

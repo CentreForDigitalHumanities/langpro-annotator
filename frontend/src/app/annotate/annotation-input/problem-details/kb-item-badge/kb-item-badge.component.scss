@@ -1,0 +1,21 @@
+.kb-item-wordnet {
+    color: #212529;
+    border: 1px solid #adb5bd;
+
+    &.kb-item-equal {
+        background-color: #c9d6e8;
+    }
+
+    &.kb-item-subset {
+        background-color: #c8dcd0;
+    }
+
+    &.kb-item-disjoint {
+        background-color: #e4ccce;
+    }
+}
+
+.kb-item-user-marker {
+    font-size: 0.65em;
+    line-height: 1;
+}

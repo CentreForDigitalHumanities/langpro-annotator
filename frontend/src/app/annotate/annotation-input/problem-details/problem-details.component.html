@@ -120,7 +120,10 @@
                         <ul class="list-inline ps-0 m-0">
                             @for (item of usedKBItems(); track $index) {
                                 <li class="list-inline-item">
-                                    <la-kb-item-badge [usedKbItem]="item" />
+                                    <la-kb-item-badge
+                                        [usedKbItem]="item"
+                                        [isUserAdded]="isUserAdded(item)"
+                                    />
                                 </li>
                             } @empty {
                                 <i class="text-muted" i18n>No used KB items</i>

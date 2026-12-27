@@ -1,8 +1,8 @@
 import { vi, type MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
-import { ProblemDetailsComponent } from "./problem-details.component";
-import { Dataset, EntailmentLabel, Problem, ProblemStatus } from "@/types";
+import { isUserAddedKbItem, ProblemDetailsComponent } from "./problem-details.component";
+import { Dataset, EntailmentLabel, KnowledgeBaseItem, KnowledgeBaseRelationship, Problem, ProblemStatus } from "@/types";
 import { provideHttpClient } from "@angular/common/http";
 import { NgbActiveModal } from "@ng-bootstrap/ng-bootstrap";
 
@@ -176,5 +176,71 @@ describe("ProblemDetailsComponent", () => {
         fixture.detectChanges();
 
         expect(getAlert()).not.toBeNull();
+    });
+
+    describe('used KB item provenance differentiation', () => {
+        const userSubset: KnowledgeBaseItem = {
+            entity1: 'Frodo',
+            relationship: KnowledgeBaseRelationship.SUBSET,
+            entity2: 'Hobbit',
+        };
+        const userEqual: KnowledgeBaseItem = {
+            entity1: 'car',
+            relationship: KnowledgeBaseRelationship.EQUAL,
+            entity2: 'automobile',
+        };
+        const userDisjoint: KnowledgeBaseItem = {
+            entity1: 'cat',
+            relationship: KnowledgeBaseRelationship.DISJOINT,
+            entity2: 'dog',
+        };
+
+        it('matches user KB items with case/whitespace normalization and symmetry', () => {
+            const list = [userSubset, userEqual, userDisjoint];
+            expect(isUserAddedKbItem({ entity1: ' frodo ', relationship: KnowledgeBaseRelationship.SUBSET, entity2: 'HOBBIT' }, list)).toBe(true);
+            expect(isUserAddedKbItem({ entity1: 'automobile', relationship: KnowledgeBaseRelationship.EQUAL, entity2: 'car' }, list)).toBe(true);
+            expect(isUserAddedKbItem({ entity1: 'dog', relationship: KnowledgeBaseRelationship.DISJOINT, entity2: 'cat' }, list)).toBe(true);
+            expect(isUserAddedKbItem({ entity1: 'Hobbit', relationship: KnowledgeBaseRelationship.SUBSET, entity2: 'Frodo' }, list)).toBe(false);
+            expect(isUserAddedKbItem({ entity1: 'Frodo', relationship: KnowledgeBaseRelationship.EQUAL, entity2: 'Hobbit' }, list)).toBe(false);
+            expect(isUserAddedKbItem({ entity1: 'tree', relationship: KnowledgeBaseRelationship.SUBSET, entity2: 'plant' }, list)).toBe(false);
+        });
+
+        it('distinguishes user-added and Wordnet/LangPro used KB badges from problem.kbAnnotations', () => {
+            const problem = createMockProblem(8, Dataset.SICK, EntailmentLabel.ENTAILMENT);
+            problem.kbAnnotations = [{
+                ...userSubset,
+                id: 1,
+                problem: 8,
+                notes: '',
+                removable: true,
+                annotationKind: 'knowledgeBase',
+            }];
+            fixture.componentRef.setInput('problem', problem);
+            fixture.componentRef.setInput('usedKBItems', [
+                userSubset,
+                { entity1: 'tree', relationship: KnowledgeBaseRelationship.SUBSET, entity2: 'plant' },
+            ]);
+            fixture.detectChanges();
+
+            const badges: NodeListOf<HTMLSpanElement> = fixture.nativeElement.querySelectorAll('la-kb-item-badge span.label-pill');
+            expect(badges.length).toBe(2);
+            expect(badges[0].classList.contains('kb-item-user')).toBe(true);
+            expect(badges[0].querySelector('.kb-item-user-marker')).not.toBeNull();
+            expect(badges[1].classList.contains('kb-item-wordnet')).toBe(true);
+            expect(badges[1].querySelector('.kb-item-user-marker')).toBeNull();
+        });
+
+        it('prefers explicit userKBItems input over problem.kbAnnotations for unsaved edits', () => {
+            const problem = createMockProblem(9, Dataset.SICK, EntailmentLabel.ENTAILMENT);
+            fixture.componentRef.setInput('problem', problem);
+            fixture.componentRef.setInput('userKBItems', [userEqual]);
+            fixture.componentRef.setInput('usedKBItems', [
+                { entity1: 'automobile', relationship: KnowledgeBaseRelationship.EQUAL, entity2: 'car' },
+            ]);
+            fixture.detectChanges();
+
+            const badge: HTMLSpanElement = fixture.nativeElement.querySelector('la-kb-item-badge span.label-pill');
+            expect(badge.classList.contains('kb-item-user')).toBe(true);
+        });
     });
 });

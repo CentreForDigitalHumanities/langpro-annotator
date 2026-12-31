@@ -4,6 +4,11 @@ from annotation.models import KnowledgeBaseAnnotation, LabelAnnotation
 from problem.models import Problem
 
 
+def test_unknown_entailment_label_displays_as_undefined():
+    problem = Problem(entailment_label="unknown")
+    assert problem.get_entailment_label_display() == "Undefined"
+
+
 @pytest.mark.django_db
 def test_status_bronze_no_annotations(db, non_user_problem):
     """

@@ -4,7 +4,7 @@ export const entailmentLabels: Record<EntailmentLabel, string> = {
     [EntailmentLabel.ENTAILMENT]: $localize`Entailment`,
     [EntailmentLabel.CONTRADICTION]: $localize`Contradiction`,
     [EntailmentLabel.NEUTRAL]: $localize`Neutral`,
-    [EntailmentLabel.UNKNOWN]: $localize`Unknown`,
+    [EntailmentLabel.UNKNOWN]: $localize`Undefined`,
     [EntailmentLabel.CONFLICT]: $localize`Conflict`,
 };
 

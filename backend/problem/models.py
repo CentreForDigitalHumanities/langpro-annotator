@@ -40,7 +40,7 @@ class Problem(models.Model):
         ENTAILMENT = "entailment", "Entailment"
         CONTRADICTION = "contradiction", "Contradiction"
         CONFLICT = "conflict", "Conflict"
-        UNKNOWN = "unknown", "Unknown"
+        UNKNOWN = "unknown", "Undefined"
 
     class Status(models.TextChoices):
         GOLD = "gold", "Gold"

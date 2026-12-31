@@ -22,4 +22,11 @@ describe("EntailmentLabelBadgeComponent", () => {
     it("should create", () => {
         expect(component).toBeTruthy();
     });
+
+    it("should display Undefined for the stored unknown label", () => {
+        fixture.componentRef.setInput("entailmentLabel", EntailmentLabel.UNKNOWN);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent.trim()).toBe("Undefined");
+    });
 });
